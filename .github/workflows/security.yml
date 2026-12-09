@@ -1,0 +1,40 @@
+name: 오지FC 보안 설정
+
+# 수동 실행 전용 (Actions 탭 → 오지FC 보안 설정 → Run workflow)
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'check / accounts / rules / strip / unlock'
+        required: true
+        default: check
+        type: choice
+        options: [check, accounts, rules, strip, unlock]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 의존성 설치
+        working-directory: scripts/push-notifier
+        run: npm install --no-audit --no-fund
+
+      - name: 실행
+        working-directory: scripts/push-notifier
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          STEP: ${{ inputs.step }}
+        run: node security.mjs

@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// 오지FC Firestore 보안 규칙
+//  - 로그인한 멤버만 읽고 쓸 수 있습니다.
+//  - 관리자 지정(role), 회비, 공지·편지, 멤버 삭제, 용병 관리는 관리자(admin·coach)만.
+//  - 로그인 화면용 loginIndex(이름 → 내부 로그인 계정)만 로그인 전에 읽을 수 있습니다. 비밀번호는 DB 에 없습니다.
+// 배포: GitHub Actions '보안 설정' 워크플로(step=rules)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function memberDoc() { return /databases/$(database)/documents/members/$(request.auth.uid); }
+    function isMember() { return signedIn() && exists(memberDoc()); }
+    function isAdmin() { return isMember() && get(memberDoc()).data.get('role', '') in ['admin', 'coach']; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /loginIndex/{name} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+
+    match /members/{id} {
+      allow read: if isMember();
+      // 본인 등록 (role·password 없이) 또는 관리자가 추가
+      allow create: if (signedIn() && request.auth.uid == id
+                        && !('role' in request.resource.data)
+                        && !('password' in request.resource.data))
+                    || isAdmin();
+      // 관리자 / 본인(role·password 제외) / POM 집계(pomCount 만)
+      allow update: if isAdmin()
+                    || (signedIn() && request.auth.uid == id && !changed().hasAny(['role', 'password']))
+                    || (isMember() && changed().hasOnly(['pomCount']));
+      allow delete: if isAdmin();
+    }
+
+    match /avatars/{id} {
+      allow read: if isMember();
+      allow write: if signedIn() && request.auth.uid == id;
+    }
+
+    match /dues/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    match /feedbacks/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    match /guests/{id} {
+      allow read: if isMember();
+      allow create, delete: if isAdmin();
+      // 평점은 모두, 나머지(이름·번호·메모 등)는 관리자만
+      allow update: if isAdmin() || (isMember() && changed().hasOnly(['ratings']));
+    }
+
+    match /matches/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /tactics/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /photos/{id} {
+      allow read, write: if isMember();
+      match /comments/{cid} {
+        allow read, write: if isMember();
+      }
+    }
+
+    match /photoData/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /activities/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /pushTokens/{token} {
+      allow read: if false; // 알림 서버(관리자 권한)만 읽음
+      allow write: if isMember();
+    }
+  }
+}
