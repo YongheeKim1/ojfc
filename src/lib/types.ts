@@ -41,8 +41,6 @@ export interface Member {
   pomCount: number;
   role?: 'admin' | 'coach'; // DB에서만 직접 설정. 없으면 guest. coach=감독(admin 권한 포함 + 공지/편지).
   createdAt: number;
-  installedAt?: number;     // 홈 화면 앱으로 마지막으로 연 때
-  installPlatform?: string; // ios / android / desktop
   avatar?: string;          // 프로필 사진 (160px JPEG data URL, 약 10KB)
 }
 
