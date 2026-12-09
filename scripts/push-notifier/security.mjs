@@ -99,16 +99,47 @@ async function deployRules(source) {
   console.log(`규칙 배포 완료 (${ruleset.name})`);
 }
 
+const API_KEY = 'AIzaSyB4D5SF3is411Wirbf67tLFVEc3AQmUINo';
+
+// 실제 앱과 같은 방식으로 로그인이 되는지 확인
+async function canSignIn(email, pin) {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: authPassword(pin), returnSecureToken: false }),
+  });
+  return res.ok;
+}
+
 async function strip() {
   const snap = await db.collection('members').get();
-  let n = 0;
+  let n = 0, kept = 0;
   for (const d of snap.docs) {
-    if (d.get('password') === undefined) continue;
-    if (!d.get('authEmail')) { console.log('로그인 계정이 없는 멤버 1명은 PIN 을 남겨둡니다'); continue; }
+    const pin = d.get('password');
+    if (pin === undefined) continue;
+    const email = d.get('authEmail');
+    // 새 로그인이 실제로 되는 멤버만 PIN 삭제 (안 되면 남겨둠)
+    if (!email || !pin || !(await canSignIn(email, pin))) { kept++; continue; }
     await d.ref.update({ password: admin.firestore.FieldValue.delete() });
     n++;
   }
-  console.log(`DB 에서 PIN ${n}개 삭제`);
+  console.log(`로그인 확인 후 DB 에서 PIN ${n}개 삭제 | 확인 실패로 남겨둠 ${kept}`);
+}
+
+// 보안 점검용 테스트 계정(zz 로 시작하는 이름) 정리
+async function cleanupTest() {
+  const snap = await db.collection('members').get();
+  let n = 0;
+  for (const d of snap.docs) {
+    const name = String(d.get('name') ?? '');
+    if (!name.startsWith('zz')) continue;
+    await auth.deleteUser(d.id).catch(() => {});
+    await db.collection('loginIndex').doc(nameKey(name)).delete();
+    await db.collection('avatars').doc(d.id).delete().catch(() => {});
+    await d.ref.delete();
+    n++;
+  }
+  console.log(`테스트 계정 ${n}개 삭제`);
 }
 
 const step = process.env.STEP || 'check';
@@ -116,7 +147,7 @@ console.log(`단계: ${step}`);
 if (step === 'check') await check();
 else if (step === 'accounts') { await accounts(); await check(); }
 else if (step === 'rules') await deployRules(readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'));
-else if (step === 'strip') { await strip(); await check(); }
+else if (step === 'strip') { await strip(); await cleanupTest(); await check(); }
 else if (step === 'unlock') {
   await deployRules(`rules_version = '2';
 service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if true; } } }`);
