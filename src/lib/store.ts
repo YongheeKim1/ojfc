@@ -163,6 +163,20 @@ export function logout() {
   initialized = false;
 }
 
+// 홈 화면 앱으로 열었으면 설치 기록 (하루 한 번만 저장)
+export async function markInstalled(platform: string) {
+  const me = getCurrentUser();
+  if (!me) return;
+  const key = 'ojifc_installMarked';
+  try {
+    if (Date.now() - Number(localStorage.getItem(key) || 0) < 24 * 60 * 60 * 1000) return;
+    await updateDoc(doc(db, 'members', me.id), { installedAt: Date.now(), installPlatform: platform });
+    localStorage.setItem(key, Date.now().toString());
+  } catch (err) {
+    console.error('설치 기록 실패:', err);
+  }
+}
+
 // ──────────────────────────────────────────
 // FCM 푸시 토큰 저장 (pushTokens/{token})
 // ──────────────────────────────────────────

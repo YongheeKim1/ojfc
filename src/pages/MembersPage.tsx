@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Avatar from '../components/Avatar';
+import AppStatusPanel from '../components/AppStatusPanel';
 import { Plus, X, Pencil, Trash2, Check, Trophy } from 'lucide-react';
 import {
   getMembers,
@@ -229,6 +230,8 @@ export default function MembersPage() {
 
       <div className="px-4 -mt-4 space-y-4">
         {/* Add button / Form (admin only) */}
+        {admin && <AppStatusPanel members={members} />}
+
         {admin && !showForm ? (
           <button
             onClick={() => {

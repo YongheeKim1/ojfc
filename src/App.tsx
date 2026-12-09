@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Home, Users, LayoutGrid, Trophy, UserPlus, LogOut, Megaphone, User as UserIcon, Wallet, Images } from 'lucide-react';
-import { getCurrentUser, logout, isSessionExpired, refreshActivity, getMatches, subscribe, getAnnouncements, getFeedbacks, isAdmin } from './lib/store';
+import { getCurrentUser, logout, isSessionExpired, refreshActivity, getMatches, subscribe, getAnnouncements, getFeedbacks, isAdmin, markInstalled } from './lib/store';
 import { showNotification } from './lib/notifications';
 import type { Member, Match } from './lib/types';
 import LoginPage from './pages/LoginPage';
@@ -89,6 +89,14 @@ export default function App() {
     if (!isLoggedIn) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     import('./lib/push').then(({ registerPush }) => registerPush());
+  }, [isLoggedIn]);
+
+  // 홈 화면 앱으로 실행 중이면 설치 기록 (관리자 현황용)
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    import('./lib/pwa').then(({ isStandalone, getPlatform }) => {
+      if (isStandalone()) markInstalled(getPlatform());
+    });
   }, [isLoggedIn]);
 
   // Firestore 변경 감지 → 자동 알림

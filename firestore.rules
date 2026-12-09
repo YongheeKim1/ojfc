@@ -85,7 +85,7 @@ service cloud.firestore {
     }
 
     match /pushTokens/{token} {
-      allow read: if false; // 알림 서버(관리자 권한)만 읽음
+      allow read: if isAdmin(); // 관리자 현황 화면용
       allow write: if isMember();
     }
   }
