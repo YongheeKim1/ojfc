@@ -15,7 +15,8 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     match /loginIndex/{name} {
-      allow read: if true;
+      allow get: if true;          // 이름을 알아야만 조회 (전체 목록은 못 봄)
+      allow list: if isMember();
       allow write: if signedIn();
     }
 
