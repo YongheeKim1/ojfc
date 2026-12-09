@@ -142,12 +142,24 @@ async function cleanupTest() {
   console.log(`테스트 계정 ${n}개 삭제`);
 }
 
+// 관리자 지정 (이름으로, 동명이인이면 중단)
+async function grantAdmin(name) {
+  if (!name) throw new Error('이름(name)을 입력하세요');
+  const snap = await db.collection('members').where('name', '==', name.trim()).get();
+  if (snap.size !== 1) throw new Error(`해당 이름의 멤버가 ${snap.size}명이라 중단합니다`);
+  const d = snap.docs[0];
+  if (d.get('role') === 'admin' || d.get('role') === 'coach') { console.log('이미 관리자입니다'); return; }
+  await d.ref.update({ role: 'admin' });
+  console.log('관리자로 지정했습니다');
+}
+
 const step = process.env.STEP || 'check';
 console.log(`단계: ${step}`);
 if (step === 'check') await check();
 else if (step === 'accounts') { await accounts(); await check(); }
 else if (step === 'rules') await deployRules(readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'));
 else if (step === 'strip') { await strip(); await cleanupTest(); await check(); }
+else if (step === 'grant-admin') await grantAdmin(process.env.TARGET_NAME);
 else if (step === 'unlock') {
   await deployRules(`rules_version = '2';
 service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if true; } } }`);

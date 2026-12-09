@@ -5,11 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: 'check / accounts / rules / strip / unlock'
+        description: 'check / accounts / rules / strip / grant-admin / unlock'
         required: true
         default: check
         type: choice
-        options: [check, accounts, rules, strip, unlock]
+        options: [check, accounts, rules, strip, grant-admin, unlock]
+      name:
+        description: 'grant-admin 일 때 관리자로 지정할 멤버 이름'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -37,4 +41,5 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           STEP: ${{ inputs.step }}
+          TARGET_NAME: ${{ inputs.name }}
         run: node security.mjs
