@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Smartphone, Download, X, Share, Plus, MoreVertical, Check } from 'lucide-react';
 import {
   isStandalone, getPlatform, isIOSSafari, hasInstallPrompt, onInstallPromptChange, showInstallPrompt,
+  needsExternalBrowser, externalBrowserName, getInAppBrowser,
 } from '../lib/pwa';
+import OpenExternalButton from './OpenExternalButton';
 
 // 설치 안내를 닫으면 한동안 다시 띄우지 않습니다.
 const SNOOZE_KEY = 'ojifc_installPromptSnoozed';
@@ -75,13 +77,23 @@ export default function InstallPrompt({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
 
-              <button
-                onClick={handleInstall}
-                className="w-full py-3 bg-[#1e3a5f] text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2"
-              >
-                <Download size={16} />
-                홈 화면에 추가
-              </button>
+              {needsExternalBrowser() ? (
+                <>
+                  <p className="text-[12px] text-gray-500 text-center mb-2.5 leading-relaxed">
+                    {getInAppBrowser() === 'kakao' ? '카카오톡' : '지금 브라우저'}에서는 설치가 안 돼요.<br />
+                    <b>{externalBrowserName()}</b>에서 열고 다시 로그인한 뒤 설치해주세요.
+                  </p>
+                  <OpenExternalButton />
+                </>
+              ) : (
+                <button
+                  onClick={handleInstall}
+                  className="w-full py-3 bg-[#1e3a5f] text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+                >
+                  <Download size={16} />
+                  홈 화면에 추가
+                </button>
+              )}
               <button
                 onClick={close}
                 className="w-full py-2.5 mt-1.5 text-gray-400 text-[13px] font-medium"
@@ -152,6 +164,7 @@ function InstallSteps({ platform, onDone }: { platform: 'ios' | 'android' | 'des
           iPhone 은 Safari 에서만 홈 화면에 추가할 수 있습니다.
         </p>
       )}
+      {needsExternalBrowser() && <OpenExternalButton className="mt-4" />}
       <button onClick={onDone} className="mt-5 w-full py-3 bg-[#1e3a5f] text-white rounded-xl text-sm font-bold">
         확인했어요
       </button>

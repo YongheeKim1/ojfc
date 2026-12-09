@@ -70,3 +70,48 @@ export function isIOSSafari(): boolean {
   const ua = navigator.userAgent;
   return !/CriOS|FxiOS|EdgiOS|OPiOS|Whale/.test(ua);
 }
+
+// ── 카카오톡 등 앱 안 브라우저 → 사파리/크롬으로 열기 ──
+// 앱 안 브라우저에서는 홈 화면 추가·알림이 안 되므로 기본 브라우저로 넘겨줍니다.
+
+export type InAppBrowser = 'kakao' | 'other' | null;
+
+export function getInAppBrowser(): InAppBrowser {
+  if (typeof navigator === 'undefined') return null;
+  const ua = navigator.userAgent;
+  if (/KAKAOTALK/i.test(ua)) return 'kakao';
+  if (/NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps|Whale\/.*inapp/i.test(ua)) return 'other';
+  return null;
+}
+
+/** 사파리/크롬으로 열 수 있는 상황인지 (앱 안 브라우저 또는 아이폰의 사파리 아닌 브라우저) */
+export function needsExternalBrowser(): boolean {
+  if (isStandalone()) return false;
+  if (getInAppBrowser()) return true;
+  return getPlatform() === 'ios' && !isIOSSafari();
+}
+
+/** 넘어갈 브라우저 이름 */
+export function externalBrowserName(): string {
+  return getPlatform() === 'ios' ? 'Safari' : 'Chrome';
+}
+
+/** 지금 페이지를 사파리(아이폰) / 크롬(안드로이드)으로 엽니다 */
+export function openInExternalBrowser() {
+  const url = window.location.href;
+  const platform = getPlatform();
+  // 카카오톡: 공식 지원 주소 (아이폰·안드로이드 모두)
+  if (getInAppBrowser() === 'kakao') {
+    window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
+    return;
+  }
+  if (platform === 'android') {
+    const noScheme = url.replace(/^https?:\/\//, '');
+    window.location.href = `intent://${noScheme}#Intent;scheme=https;package=com.android.chrome;end`;
+    return;
+  }
+  if (platform === 'ios') {
+    // iOS 17 이상에서 사파리로 바로 열림
+    window.location.href = url.replace(/^https:\/\//, 'x-safari-https://');
+  }
+}

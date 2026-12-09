@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { LogIn, UserPlus, Users, ArrowLeft, Lock } from 'lucide-react';
 import { getCurrentUser, setCurrentUser } from '../lib/store';
+import { InAppBrowserBanner } from '../components/OpenExternalButton';
+import { needsExternalBrowser } from '../lib/pwa';
 import { loginWithPin, registerSelf, registerErrorMessage, LoginError } from '../lib/auth';
 import { POSITIONS, Position, getPositionColor } from '../lib/types';
 import type { Member } from '../lib/types';
@@ -140,6 +142,8 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
           <img src={import.meta.env.BASE_URL + 'logo.png'} alt="AUZI F.C." className="w-32 h-32 mb-6 drop-shadow-lg" />
           <h1 className="text-3xl font-extrabold text-white tracking-tight mb-1">오지FC</h1>
           <p className="text-sm text-blue-200 mb-10">AUZI F.C. | SINCE 2026</p>
+
+          {needsExternalBrowser() && <InAppBrowserBanner />}
 
           <button
             onClick={() => setScreen('register')}
