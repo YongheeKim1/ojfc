@@ -158,6 +158,9 @@ export function isSessionExpired(): boolean {
 export function logout() {
   localStorage.removeItem('ojifc_currentUser');
   localStorage.removeItem('ojifc_lastActivity');
+  // Firebase 로그인도 해제 → 실시간 구독이 권한 오류로 끊기므로 다음 로그인 때 새로 시작
+  import('./auth').then(({ signOutAuth }) => signOutAuth());
+  initialized = false;
 }
 
 // ──────────────────────────────────────────
@@ -356,20 +359,14 @@ export function getMembers(): Member[] {
   return membersCache;
 }
 
-export async function saveMember(member: Omit<Member, 'id' | 'pomCount' | 'createdAt'>): Promise<Member> {
-  const newMember: Member = {
-    ...member,
-    password: member.password || '',
-    id: genId(),
-    pomCount: 0,
-    createdAt: Date.now(),
-  };
-  await safeWrite(() => setDoc(doc(db, 'members', newMember.id), newMember));
-  return newMember;
-}
-
 export async function updateMember(id: string, updates: Partial<Member>) {
+  const before = membersCache.find(m => m.id === id);
   await safeWrite(() => updateDoc(doc(db, 'members', id), updates as Record<string, never>));
+  // 이름이 바뀌면 로그인 색인도 옮김
+  if (before && updates.name && updates.name !== before.name) {
+    const { moveLoginName } = await import('./auth');
+    await moveLoginName(before.name, updates.name, before.authEmail).catch(err => console.error(err));
+  }
 }
 
 /** 멤버 ID → 프로필 사진 (없으면 null) */
@@ -401,7 +398,12 @@ export async function fetchAvatarLarge(memberId: string): Promise<string | null>
 }
 
 export async function deleteMember(id: string) {
+  const before = membersCache.find(m => m.id === id);
   await deleteDoc(doc(db, 'members', id));
+  if (before) {
+    const { dropLoginName } = await import('./auth');
+    await dropLoginName(before.name, before.authEmail).catch(err => console.error(err));
+  }
 }
 
 // ──────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { LogIn, UserPlus, Users, ArrowLeft, Lock } from 'lucide-react';
-import { getCurrentUser, setCurrentUser, getMembers, saveMember, subscribe } from '../lib/store';
+import { getCurrentUser, setCurrentUser } from '../lib/store';
+import { loginWithPin, registerSelf, registerErrorMessage, LoginError } from '../lib/auth';
 import { POSITIONS, Position, getPositionColor } from '../lib/types';
 import type { Member } from '../lib/types';
 
@@ -20,7 +21,8 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState(() => localStorage.getItem('ojifc_savedPw') || '');
   const [selectedPositions, setSelectedPositions] = useState<Position[]>([]);
-  const [members, setMembers] = useState<Member[]>(getMembers());
+  const [busy, setBusy] = useState(false);
+  const [registerError, setRegisterError] = useState('');
   const [currentUser, setCurrentUserState] = useState<Member | null>(null);
   const [loginName, setLoginName] = useState(() => localStorage.getItem('ojifc_savedName') || '');
   const [loginError, setLoginError] = useState('');
@@ -30,10 +32,6 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
     const user = getCurrentUser();
     setCurrentUserState(user);
     if (user) setScreen('welcome');
-    setMembers(getMembers());
-    return subscribe(() => {
-      setMembers(getMembers());
-    });
   }, []);
 
   const togglePosition = (pos: Position) => {
@@ -44,25 +42,36 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || selectedPositions.length === 0 || password.trim().length < 4) return;
-    const member = await saveMember({ name: name.trim(), positions: selectedPositions, password: password.trim() });
-    setCurrentUser(member);
-    onLogin();
+    if (!name.trim() || selectedPositions.length === 0 || password.trim().length < 4 || busy) return;
+    setRegisterError('');
+    setBusy(true);
+    try {
+      const member = await registerSelf(name.trim(), selectedPositions, password.trim());
+      setCurrentUser(member);
+      onLogin();
+    } catch (err) {
+      console.error(err);
+      setRegisterError(registerErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleExistingLogin = (e: React.FormEvent) => {
+  const handleExistingLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     const trimmedName = loginName.trim();
-    if (!trimmedName || !password.trim()) return;
-    const member = members.find(m => m.name === trimmedName);
-    if (!member) {
-      setLoginError('등록되지 않은 이름입니다');
+    if (!trimmedName || !password.trim() || busy) return;
+    setBusy(true);
+    let member: Member;
+    try {
+      member = await loginWithPin(trimmedName, password);
+    } catch (err) {
+      console.error(err);
+      setLoginError(err instanceof LoginError ? err.message : '로그인하지 못했습니다. 다시 시도해주세요');
       return;
-    }
-    if (password !== (member.password || '')) {
-      setLoginError('비밀번호가 일치하지 않습니다');
-      return;
+    } finally {
+      setBusy(false);
     }
     if (rememberMe) {
       localStorage.setItem('ojifc_savedName', trimmedName);
@@ -205,7 +214,7 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
 
             <button
               type="submit"
-              disabled={!loginName.trim() || !password.trim()}
+              disabled={!loginName.trim() || !password.trim() || busy}
               className="w-full py-3.5 bg-[#16a34a] hover:bg-green-600 active:bg-green-700 text-white rounded-xl text-base font-bold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-green-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <LogIn className="w-5 h-5" />
@@ -314,9 +323,12 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
               )}
             </div>
 
+            {registerError && (
+              <p className="text-red-400 text-xs font-medium text-center mb-2">{registerError}</p>
+            )}
             <button
               type="submit"
-              disabled={!name.trim() || selectedPositions.length === 0 || password.trim().length < 4}
+              disabled={!name.trim() || selectedPositions.length === 0 || password.trim().length < 4 || busy}
               className="w-full py-3.5 bg-[#16a34a] hover:bg-green-600 active:bg-green-700 text-white rounded-xl text-base font-bold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-green-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <UserPlus className="w-5 h-5" />

@@ -35,7 +35,8 @@ export function getPositionColor(pos: Position): string {
 export interface Member {
   id: string;
   name: string;
-  password: string; // 간단한 비밀번호 (4자리 PIN)
+  password?: string; // (옛 방식) 이제 DB 에 두지 않고 Firebase 인증이 보관합니다
+  authEmail?: string; // 로그인용 내부 계정 (Firebase 인증)
   positions: Position[]; // 선호 포지션 (다중 선택)
   pomCount: number;
   role?: 'admin' | 'coach'; // DB에서만 직접 설정. 없으면 guest. coach=감독(admin 권한 포함 + 공지/편지).

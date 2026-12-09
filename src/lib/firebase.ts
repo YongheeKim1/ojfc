@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: "AIzaSyB4D5SF3is411Wirbf67tLFVEc3AQmUINo",
@@ -12,6 +13,10 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+export const auth = getAuth(app);
+
+// 로그인 정보는 Firebase 인증이 보관합니다 (DB 에는 비밀번호를 두지 않음)
+export { firebaseConfig };
 
 // 웹 푸시 VAPID 공개키 (Firebase Console → 프로젝트 설정 → Cloud Messaging → 웹 푸시 인증서 → 키 쌍 생성)
 // 발급 후 아래 'PASTE_VAPID_KEY_HERE'를 그 키로 교체하세요. 교체 전엔 푸시 토큰 등록이 자동 skip됩니다.

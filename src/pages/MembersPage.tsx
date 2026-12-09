@@ -4,13 +4,13 @@ import { Plus, X, Pencil, Trash2, Check, Trophy } from 'lucide-react';
 import {
   getMembers,
   getMatches,
-  saveMember,
   updateMember,
   deleteMember,
   subscribe,
   isAdmin,
   getGuests,
 } from '../lib/store';
+import { createMemberAccount, registerErrorMessage } from '../lib/auth';
 import { computePlayerStats, playerName, MIN_PAIR_SAMPLE, isPairReliable } from '../lib/stats';
 import type { Member, Match, Position } from '../lib/types';
 import { POSITIONS, getPositionColor } from '../lib/types';
@@ -116,6 +116,8 @@ export default function MembersPage() {
 
   const [name, setName] = useState('');
   const [selectedPositions, setSelectedPositions] = useState<Position[]>([]);
+  const [pin, setPin] = useState('');
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     setMembers(getMembers());
@@ -129,6 +131,7 @@ export default function MembersPage() {
   const resetForm = () => {
     setName('');
     setSelectedPositions([]);
+    setPin('');
     setShowForm(false);
     setEditingId(null);
   };
@@ -140,9 +143,18 @@ export default function MembersPage() {
   };
 
   const handleAdd = async () => {
-    if (!name.trim() || selectedPositions.length === 0) return;
-    await saveMember({ name: name.trim(), positions: selectedPositions, password: '' });
-    resetForm();
+    if (!name.trim() || selectedPositions.length === 0 || pin.trim().length < 4) return;
+    setAdding(true);
+    try {
+      await createMemberAccount(name.trim(), selectedPositions, pin.trim());
+      alert(`${name.trim()} 님을 추가했습니다.
+이름과 비밀번호 ${pin.trim()} 로 로그인할 수 있습니다.`);
+      resetForm();
+    } catch (err) {
+      alert(registerErrorMessage(err));
+    } finally {
+      setAdding(false);
+    }
   };
 
   const handleEdit = (member: Member) => {
@@ -254,6 +266,21 @@ export default function MembersPage() {
                   maxLength={10}
                 />
               </div>
+              {/* 초기 비밀번호 (새 멤버만) */}
+              {!editingId && (
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1.5 font-medium">초기 비밀번호 (4자리 이상)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="본인에게 알려줄 비밀번호"
+                    value={pin}
+                    onChange={e => setPin(e.target.value)}
+                    className="w-full px-4 py-3 bg-gray-50 rounded-xl text-sm text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#16a34a]/30 focus:bg-white transition"
+                    maxLength={20}
+                  />
+                </div>
+              )}
               {/* Position checkboxes */}
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5 font-medium">포지션 (복수 선택)</label>
@@ -313,7 +340,7 @@ export default function MembersPage() {
               {/* Submit */}
               <button
                 onClick={editingId ? handleUpdate : handleAdd}
-                disabled={!name.trim() || selectedPositions.length === 0}
+                disabled={!name.trim() || selectedPositions.length === 0 || adding || (!editingId && pin.trim().length < 4)}
                 className="w-full py-3 bg-[#16a34a] text-white rounded-xl text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed active:bg-green-700 transition-colors flex items-center justify-center gap-2"
               >
                 <Check className="w-4 h-4" />
