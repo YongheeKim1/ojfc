@@ -153,12 +153,29 @@ async function grantAdmin(name) {
   console.log('관리자로 지정했습니다');
 }
 
+// 알림 등록 현황 (개수만 출력)
+async function pushStats() {
+  const [tokens, members] = await Promise.all([db.collection('pushTokens').get(), db.collection('members').get()]);
+  const ids = new Set(members.docs.map(d => d.id));
+  const byMember = new Map();
+  const now = Date.now();
+  let recent = 0;
+  tokens.forEach(d => {
+    const m = d.get('memberId') || '';
+    byMember.set(m, (byMember.get(m) || 0) + 1);
+    if (now - (d.get('updatedAt') || 0) < 14 * 86400000) recent++;
+  });
+  const reg = [...byMember.keys()].filter(id => ids.has(id)).length;
+  console.log(`알림 등록 기기 ${tokens.size}대 | 등록한 멤버 ${reg}/${members.size}명 | 최근 2주 안에 앱을 연 기기 ${recent}대`);
+}
+
 const step = process.env.STEP || 'check';
 console.log(`단계: ${step}`);
 if (step === 'check') await check();
 else if (step === 'accounts') { await accounts(); await check(); }
 else if (step === 'rules') await deployRules(readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'));
 else if (step === 'strip') { await strip(); await cleanupTest(); await check(); }
+else if (step === 'push-stats') await pushStats();
 else if (step === 'grant-admin') await grantAdmin(process.env.TARGET_NAME);
 else if (step === 'unlock') {
   await deployRules(`rules_version = '2';

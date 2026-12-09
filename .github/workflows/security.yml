@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: 'check / accounts / rules / strip / grant-admin / unlock'
+        description: 'check / accounts / rules / strip / grant-admin / push-stats / unlock'
         required: true
         default: check
         type: choice
-        options: [check, accounts, rules, strip, grant-admin, unlock]
+        options: [check, accounts, rules, strip, grant-admin, push-stats, unlock]
       name:
         description: 'grant-admin 일 때 관리자로 지정할 멤버 이름'
         required: false
